@@ -33,6 +33,8 @@ function App() {
   const [data, setData] = useState(initialData)
   const [newTask, setNewTask] = useState('')
   const [draggingId, setDraggingId] = useState(null)
+  const [editingTask, setEditingTask] = useState(null)
+  const [editContent, setEditContent] = useState('')
 
   useEffect(() => {
     const saved = localStorage.getItem('kanban-data')
@@ -47,6 +49,7 @@ function App() {
 
   const onDragStart = (start) => {
     setDraggingId(start.draggableId)
+    setEditingTask(null)
   }
 
   const onDragEnd = (result) => {
@@ -153,6 +156,33 @@ function App() {
     setData(newData)
   }
 
+  const startEdit = (task) => {
+    setEditingTask(task.id)
+    setEditContent(task.content)
+  }
+
+  const saveEdit = (taskId) => {
+    if (!editContent.trim()) return
+
+    setData({
+      ...data,
+      tasks: {
+        ...data.tasks,
+        [taskId]: {
+          ...data.tasks[taskId],
+          content: editContent,
+        },
+      },
+    })
+    setEditingTask(null)
+    setEditContent('')
+  }
+
+  const cancelEdit = () => {
+    setEditingTask(null)
+    setEditContent('')
+  }
+
   return (
     <div className="app">
       <h1>🎯 Project Kanban</h1>
@@ -197,13 +227,32 @@ function App() {
                               {...provided.draggableProps}
                               {...provided.dragHandleProps}
                             >
-                              <span>{task.content}</span>
-                              <button 
-                                className="delete-btn"
-                                onClick={() => deleteTask(task.id, column.id)}
-                              >
-                                ×
-                              </button>
+                              {editingTask === task.id ? (
+                                <div className="edit-mode">
+                                  <input
+                                    type="text"
+                                    value={editContent}
+                                    onChange={(e) => setEditContent(e.target.value)}
+                                    onKeyPress={(e) => e.key === 'Enter' && saveEdit(task.id)}
+                                    autoFocus
+                                  />
+                                  <button className="save-btn" onClick={() => saveEdit(task.id)}>✓</button>
+                                  <button className="cancel-btn" onClick={cancelEdit}>×</button>
+                                </div>
+                              ) : (
+                                <>
+                                  <span onClick={() => startEdit(task)}>{task.content}</span>
+                                  <div className="task-actions">
+                                    <button className="edit-btn" onClick={() => startEdit(task)}>✎</button>
+                                    <button 
+                                      className="delete-btn"
+                                      onClick={() => deleteTask(task.id, column.id)}
+                                    >
+                                      ×
+                                    </button>
+                                  </div>
+                                </>
+                              )}
                             </div>
                           )}
                         </Draggable>
