@@ -115,23 +115,33 @@ h1 {
   justify-content: space-between;
   gap: 10px;
   cursor: grab;
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
   border: 1px solid transparent;
+  user-select: none;
 }
 
 .task:hover {
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(0, 217, 255, 0.3);
-  transform: translateX(5px);
 }
 
 .task:active {
   cursor: grabbing;
 }
 
+/* Drag preview styling */
+.task.dragging {
+  background: rgba(0, 217, 255, 0.2) !important;
+  border-color: #00d9ff !important;
+  box-shadow: 0 10px 40px rgba(0, 217, 255, 0.3);
+  transform: rotate(2deg);
+  opacity: 0.9;
+}
+
 .task span {
   flex: 1;
   word-break: break-word;
+  pointer-events: none;
 }
 
 .delete-btn {

@@ -32,6 +32,7 @@ const initialData = {
 function App() {
   const [data, setData] = useState(initialData)
   const [newTask, setNewTask] = useState('')
+  const [draggingId, setDraggingId] = useState(null)
 
   useEffect(() => {
     const saved = localStorage.getItem('kanban-data')
@@ -44,7 +45,12 @@ function App() {
     localStorage.setItem('kanban-data', JSON.stringify(data))
   }, [data])
 
+  const onDragStart = (start) => {
+    setDraggingId(start.draggableId)
+  }
+
   const onDragEnd = (result) => {
+    setDraggingId(null)
     const { destination, source, draggableId } = result
 
     if (!destination) return
@@ -162,7 +168,7 @@ function App() {
         <button onClick={addTask}>Add Task</button>
       </div>
 
-      <DragDropContext onDragEnd={onDragEnd}>
+      <DragDropContext onDragStart={onDragStart} onDragEnd={onDragEnd}>
         <div className="board">
           {data.columnOrder.map((columnId) => {
             const column = data.columns[columnId]
@@ -186,7 +192,7 @@ function App() {
                         >
                           {(provided) => (
                             <div
-                              className="task"
+                              className={`task ${draggingId === task.id ? 'dragging' : ''}`}
                               ref={provided.innerRef}
                               {...provided.draggableProps}
                               {...provided.dragHandleProps}
