@@ -10,6 +10,7 @@ body {
   background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
   min-height: 100vh;
   color: #e0e0e0;
+  overflow-x: hidden;
 }
 
 .app {
@@ -134,8 +135,17 @@ h1 {
   background: rgba(0, 217, 255, 0.2) !important;
   border-color: #00d9ff !important;
   box-shadow: 0 10px 40px rgba(0, 217, 255, 0.3);
-  opacity: 0.9;
-  z-index: 1000;
+  opacity: 0.95;
+  z-index: 9999 !important;
+}
+
+/* Ensure droppable areas have proper dimensions */
+.task-list {
+  min-height: 100px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: relative;
 }
 
 .task span {
