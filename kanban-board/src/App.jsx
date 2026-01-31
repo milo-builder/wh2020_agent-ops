@@ -356,19 +356,10 @@ function App() {
                   {/* Monitor with animation */}
                   <div className="monitor">
                     <div className="screen">
-                      {isWorking ? (
-                        <div className="code-screen">
-                          <div className="code-line">
-                            <span className="code-symbol">{'>'}</span>
-                            <span className="code-text typing-code" style={{ '--i': 1 }}>W</span>
-                            <span className="code-text typing-code" style={{ '--i': 2 }}>o</span>
-                            <span className="code-text typing-code" style={{ '--i': 3 }}>r</span>
-                            <span className="code-text typing-code" style={{ '--i': 4 }}>k</span>
-                            <span className="code-text typing-code" style={{ '--i': 5 }}>i</span>
-                            <span className="code-text typing-code" style={{ '--i': 6 }}>n</span>
-                            <span className="code-text typing-code" style={{ '--i': 7 }}>g</span>
-                            <span className="code-cursor">|</span>
-                          </div>
+                      {isWorking && agent.currentTask ? (
+                        <div className="task-screen">
+                          <div className="task-on-screen">{agent.currentTask.content}</div>
+                          <div className="typing-cursor">|</div>
                         </div>
                       ) : (
                         <div className="idle-screen">
@@ -406,20 +397,7 @@ function App() {
                       <div className="personal-item item-left" style={{ animation: isWorking ? 'itemPulse 1s infinite' : 'itemBounce 3s infinite' }}>
                         {agent.deskItem}
                       </div>
-                      <div className="personal-item item-right">
-                        <div className="sticky-note">📝</div>
-                      </div>
                     </div>
-                  </div>
-
-                  {/* Status indicator */}
-                  <div className="status-pill" style={{ backgroundColor: isWorking ? agent.color : '#555' }}>
-                    {isWorking ? '💻 Working' : '💤 Idle'}
-                  </div>
-
-                  {/* Task count */}
-                  <div className="task-count" style={{ borderColor: agent.color }}>
-                    {agentTasks.length} task{agentTasks.length !== 1 ? 's' : ''}
                   </div>
                 </div>
               )
