@@ -1,39 +1,50 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import './App.css'
 
 // Dummy agents for now - real agents later
 const initialAgents = [
   { id: 'agent-1', name: 'Milo', avatar: '🦞', status: 'idle', currentTask: null, color: '#00d9ff', role: 'General Assistant', deskItem: '☕️', hobby: 'reading docs' },
   { id: 'agent-2', name: 'Clawd', avatar: '🤖', status: 'idle', currentTask: null, color: '#00ff88', role: 'Coding Agent', deskItem: '🔧', hobby: 'debugging' },
-  { id: 'agent-3', name: 'Nova', avatar: '👾', status: 'idle', currentTask: null, color: '#ff6464', role: 'Data Analyst', deskItem: '📊', hobby: ' crunching numbers' },
+  { id: 'agent-3', name: 'Nova', avatar: '👾', status: 'idle', currentTask: null, color: '#ff6464', role: 'Data Analyst', deskItem: '📊', hobby: 'crunching numbers' },
 ]
 
 const initialTasks = {
-  'task-1': { id: 'task-1', content: 'Set up GitHub OAuth', agentId: 'agent-1' },
-  'task-2': { id: 'task-2', content: 'Build Kanban board', agentId: 'agent-1' },
-  'task-3': { id: 'task-3', content: 'Create dashboard UI', agentId: 'agent-2' },
-  'task-4': { id: 'task-4', content: 'Analyze data pipeline', agentId: 'agent-3' },
-  'task-5': { id: 'task-5', content: 'Test API integration', agentId: 'agent-2' },
+  'task-1': { id: 'task-1', content: 'Set up GitHub OAuth', agentId: 'agent-1', completed: false },
+  'task-2': { id: 'task-2', content: 'Build Kanban board', agentId: 'agent-1', completed: false },
+  'task-3': { id: 'task-3', content: 'Create dashboard UI', agentId: 'agent-2', completed: false },
+  'task-4': { id: 'task-4', content: 'Analyze data pipeline', agentId: 'agent-3', completed: false },
+  'task-5': { id: 'task-5', content: 'Test API integration', agentId: 'agent-2', completed: false },
 }
 
+const initialNotes = [
+  { id: 'note-1', content: 'Remember to set up OAuth before deployment', created: Date.now() },
+  { id: 'note-2', content: 'Nova is great for data analysis tasks', created: Date.now() },
+]
+
 function App() {
-  const [view, setView] = useState('cozy') // 'smart' or 'cozy' only now
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [sidebarTab, setSidebarTab] = useState('all') // 'all', 'completed', 'agents', 'notes'
+  const [view, setView] = useState('cozy') // 'smart' or 'cozy'
   const [agents, setAgents] = useState(initialAgents)
   const [tasks, setTasks] = useState(initialTasks)
+  const [completedTasks, setCompletedTasks] = useState({})
+  const [notes, setNotes] = useState(initialNotes)
   const [newTask, setNewTask] = useState('')
   const [selectedAgent, setSelectedAgent] = useState('agent-1')
   const [editingTask, setEditingTask] = useState(null)
   const [editContent, setEditContent] = useState('')
   const [draggingTask, setDraggingTask] = useState(null)
+  const [newNote, setNewNote] = useState('')
   const [walkingAgent, setWalkingAgent] = useState(null)
   const [stretchTimer, setStretchTimer] = useState(0)
+  const dragItemRef = useRef(null)
+  const dragOverItemRef = useRef(null)
 
   // Walking timer
   useEffect(() => {
     const interval = setInterval(() => {
       setStretchTimer(prev => {
-        if (prev >= 15) { // Every 15 seconds
-          // Random agent takes a walk
+        if (prev >= 15) {
           const idleAgents = agents.filter(a => a.status === 'idle')
           if (idleAgents.length > 0 && Math.random() > 0.7) {
             const randomAgent = idleAgents[Math.floor(Math.random() * idleAgents.length)]
@@ -53,24 +64,24 @@ function App() {
     if (saved) {
       const data = JSON.parse(saved)
       setTasks(data.tasks || initialTasks)
+      setCompletedTasks(data.completedTasks || {})
     }
-    
-    const savedView = localStorage.getItem('agent-kanban-view')
-    if (savedView) {
-      setView(savedView)
+    const savedNotes = localStorage.getItem('agent-kanban-notes')
+    if (savedNotes) {
+      setNotes(JSON.parse(savedNotes))
     }
   }, [])
 
   useEffect(() => {
-    localStorage.setItem('agent-kanban-data', JSON.stringify({ tasks }))
-    localStorage.setItem('agent-kanban-view', view)
-  }, [tasks, view])
+    localStorage.setItem('agent-kanban-data', JSON.stringify({ tasks, completedTasks }))
+    localStorage.setItem('agent-kanban-notes', JSON.stringify(notes))
+  }, [tasks, completedTasks, notes])
 
   // Update agent status based on tasks
   useEffect(() => {
     setAgents(prevAgents => 
       prevAgents.map(agent => {
-        const agentTasks = Object.values(tasks).filter(t => t.agentId === agent.id)
+        const agentTasks = Object.values(tasks).filter(t => t.agentId === agent.id && !t.completed)
         const topTask = agentTasks[0] || null
         return {
           ...agent,
@@ -81,16 +92,63 @@ function App() {
     )
   }, [tasks])
 
-  // Native drag and drop
-  const handleDragStart = (e, taskId, fromAgentId) => {
+  // Drag and drop for reordering
+  const handleDragStart = (e, taskId, agentId) => {
     setDraggingTask(taskId)
-    e.dataTransfer.setData('taskId', taskId)
-    e.dataTransfer.setData('fromAgentId', fromAgentId)
+    dragItemRef.current = taskId
     e.dataTransfer.effectAllowed = 'move'
   }
 
+  const handleDragEnter = (e, taskId) => {
+    dragOverItemRef.current = taskId
+  }
+
   const handleDragEnd = () => {
+    if (dragItemRef.current && dragOverItemRef.current && dragItemRef.current !== dragOverItemRef.current) {
+      const agentId = tasks[dragItemRef.current]?.agentId
+      const targetAgentId = tasks[dragOverItemRef.current]?.agentId
+      
+      if (agentId === targetAgentId) {
+        // Reorder within same column
+        const agentTasks = Object.values(tasks).filter(t => t.agentId === agentId && !t.completed)
+        const taskIds = agentTasks.map(t => t.id)
+        const fromIndex = taskIds.indexOf(dragItemRef.current)
+        const toIndex = taskIds.indexOf(dragOverItemRef.current)
+        
+        if (fromIndex !== toIndex) {
+          const newOrder = [...taskIds]
+          newOrder.splice(fromIndex, 1)
+          newOrder.splice(toIndex, 0, newOrder.splice(fromIndex, 1)[0])
+          
+          setTasks(prev => {
+            const newTasks = { ...prev }
+            newOrder.forEach((id, idx) => {
+              newTasks[id] = { ...newTasks[id], agentId: agentId }
+            })
+            return newTasks
+          })
+        }
+      }
+    }
     setDraggingTask(null)
+    dragItemRef.current = null
+    dragOverItemRef.current = null
+  }
+
+  const handleDropToColumn = (e, toAgentId) => {
+    e.preventDefault()
+    if (dragItemRef.current) {
+      const fromAgentId = tasks[dragItemRef.current]?.agentId
+      if (fromAgentId !== toAgentId) {
+        setTasks(prev => ({
+          ...prev,
+          [dragItemRef.current]: { ...prev[dragItemRef.current], agentId: toAgentId }
+        }))
+      }
+    }
+    setDraggingTask(null)
+    dragItemRef.current = null
+    dragOverItemRef.current = null
   }
 
   const handleDragOver = (e) => {
@@ -98,67 +156,47 @@ function App() {
     e.dataTransfer.dropEffect = 'move'
   }
 
-  const handleDrop = (e, toAgentId) => {
-    e.preventDefault()
-    const taskId = e.dataTransfer.getData('taskId')
-    const fromAgentId = e.dataTransfer.getData('fromAgentId')
-    const toIndex = parseInt(e.dataTransfer.getData('toIndex') || '0')
-
-    if (!taskId) return
-
-    if (fromAgentId === toAgentId) {
-      // Reorder within the same column
-      const agentTasks = Object.values(tasks).filter(t => t.agentId === fromAgentId)
-      const taskIds = agentTasks.map(t => t.id)
-      const fromIndex = taskIds.indexOf(taskId)
-      
-      if (fromIndex !== toIndex && fromIndex !== -1) {
-        // Remove from old position
-        taskIds.splice(fromIndex, 1)
-        // Insert at new position
-        taskIds.splice(toIndex, 0, taskId)
-        
-        // Update all tasks' agentIds to reflect new order
-        setTasks(prev => {
-          const newTasks = { ...prev }
-          taskIds.forEach((id, index) => {
-            newTasks[id] = { ...newTasks[id], agentId: toAgentId }
-          })
-          return newTasks
-        })
-      }
-    } else {
-      // Move to different column
-      setTasks(prev => ({
-        ...prev,
-        [taskId]: { ...prev[taskId], agentId: toAgentId }
-      }))
-    }
-    
-    setDraggingTask(null)
-  }
-
   const addTask = () => {
     if (!newTask.trim()) return
-
     const newTaskId = `task-${Date.now()}`
-    const newTaskObj = {
-      id: newTaskId,
-      content: newTask,
-      agentId: selectedAgent,
-    }
-
     setTasks(prev => ({
       ...prev,
-      [newTaskId]: newTaskObj
+      [newTaskId]: { id: newTaskId, content: newTask, agentId: selectedAgent, completed: false }
     }))
     setNewTask('')
+  }
+
+  const toggleComplete = (taskId) => {
+    const task = tasks[taskId]
+    if (task.completed) {
+      // Uncomplete
+      setTasks(prev => ({
+        ...prev,
+        [taskId]: { ...prev[taskId], completed: false }
+      }))
+      const newCompleted = { ...completedTasks }
+      delete newCompleted[taskId]
+      setCompletedTasks(newCompleted)
+    } else {
+      // Complete
+      setTasks(prev => ({
+        ...prev,
+        [taskId]: { ...prev[taskId], completed: true }
+      }))
+      setCompletedTasks(prev => ({
+        ...prev,
+        [taskId]: { ...task, completedAt: Date.now() }
+      }))
+    }
   }
 
   const deleteTask = (taskId) => {
     const newTasks = { ...tasks }
     delete newTasks[taskId]
     setTasks(newTasks)
+    const newCompleted = { ...completedTasks }
+    delete newCompleted[taskId]
+    setCompletedTasks(newCompleted)
   }
 
   const startEdit = (task) => {
@@ -168,7 +206,6 @@ function App() {
 
   const saveEdit = (taskId) => {
     if (!editContent.trim()) return
-
     setTasks(prev => ({
       ...prev,
       [taskId]: { ...prev[taskId], content: editContent }
@@ -182,60 +219,51 @@ function App() {
     setEditContent('')
   }
 
-  const getAgentTasks = (agentId) => {
-    return Object.values(tasks).filter(task => task.agentId === agentId)
+  const addNote = () => {
+    if (!newNote.trim()) return
+    const newNoteId = `note-${Date.now()}`
+    setNotes(prev => [...prev, { id: newNoteId, content: newNote, created: Date.now() }])
+    setNewNote('')
   }
 
-  const getStatusConfig = (status) => {
-    switch (status) {
-      case 'working':
-        return { icon: '💻', text: 'Working on:', pulse: true }
-      case 'thinking':
-        return { icon: '🤔', text: 'Thinking about:', pulse: true }
-      case 'idle':
-        return { icon: '💤', text: 'Idle', pulse: false }
-      default:
-        return { icon: '💤', text: 'Idle', pulse: false }
-    }
+  const deleteNote = (noteId) => {
+    setNotes(prev => prev.filter(n => n.id !== noteId))
+  }
+
+  const getAgentTasks = (agentId) => {
+    return Object.values(tasks).filter(t => t.agentId === agentId && !t.completed)
   }
 
   const renderSmartView = () => (
     <>
-      {/* Agent Cards */}
       <div className="agent-cards">
         {agents.map(agent => {
-          const statusConfig = getStatusConfig(agent.status)
           const agentTasks = getAgentTasks(agent.id)
           return (
             <div 
               key={agent.id} 
-              className={`agent-card ${statusConfig.pulse ? 'pulse' : ''}`}
+              className={`agent-card ${agent.status === 'working' ? 'pulse' : ''}`}
               style={{ borderColor: agent.color }}
             >
-              <div className="agent-avatar" style={{ animation: statusConfig.pulse ? 'bounce 0.8s infinite' : 'none' }}>
+              <div className="agent-avatar" style={{ animation: agent.status === 'working' ? 'bounce 0.8s infinite' : 'none' }}>
                 {agent.avatar}
               </div>
               <div className="agent-info">
                 <h3>{agent.name}</h3>
                 <p>{agent.role}</p>
                 <span className="agent-status" style={{ color: agent.color }}>
-                  {statusConfig.icon} {statusConfig.text}
+                  {agent.status === 'working' ? '💻 Working on:' : '💤 Idle'}
                 </span>
                 {agent.currentTask && (
-                  <div className="current-task">
-                    "{agent.currentTask.content}"
-                  </div>
+                  <div className="current-task">"{agent.currentTask.content}"</div>
                 )}
               </div>
-              <div className="agent-stats">
-                {agentTasks.length}
-              </div>
+              <div className="agent-stats">{agentTasks.length}</div>
             </div>
           )
         })}
       </div>
 
-      {/* Add Task */}
       <div className="add-task">
         <select 
           value={selectedAgent} 
@@ -243,9 +271,7 @@ function App() {
           className="agent-select"
         >
           {agents.map(agent => (
-            <option key={agent.id} value={agent.id}>
-              {agent.avatar} {agent.name}
-            </option>
+            <option key={agent.id} value={agent.id}>{agent.avatar} {agent.name}</option>
           ))}
         </select>
         <input
@@ -258,7 +284,6 @@ function App() {
         <button onClick={addTask}>Add Task</button>
       </div>
 
-      {/* Agent Columns */}
       <div className="board">
         {agents.map(agent => {
           const agentTasks = getAgentTasks(agent.id)
@@ -268,86 +293,57 @@ function App() {
               className="column"
               style={{ borderColor: agent.color }}
               onDragOver={handleDragOver}
-              onDrop={(e) => handleDrop(e, agent.id)}
+              onDrop={(e) => handleDropToColumn(e, agent.id)}
             >
               <div className="column-header" style={{ color: agent.color }}>
-                <span className="column-avatar" style={{ 
-                  animation: agent.status === 'working' ? 'bounce 0.8s infinite' : 'none'
-                }}>
+                <span className="column-avatar" style={{ animation: agent.status === 'working' ? 'bounce 0.8s infinite' : 'none' }}>
                   {agent.avatar}
                 </span>
                 <h2>{agent.name}</h2>
               </div>
               
               <div className="task-list">
-                {agentTasks.map((task, index) => (
-                  <React.Fragment key={task.id}>
-                    {/* Drop zone above task */}
-                    <div 
-                      className="drop-zone"
-                      onDragOver={(e) => {
-                        e.preventDefault()
-                        e.dataTransfer.setData('taskId', task.id)
-                        e.dataTransfer.setData('fromAgentId', task.agentId)
-                        e.dataTransfer.setData('toIndex', index)
-                      }}
-                      onDrop={(e) => handleDrop(e, agent.id)}
+                {agentTasks.map(task => (
+                  <div
+                    key={task.id}
+                    className={`task ${draggingTask === task.id ? 'dragging' : ''} ${dragOverItemRef.current === task.id ? 'drag-over' : ''}`}
+                    draggable
+                    onDragStart={(e) => handleDragStart(e, task.id, task.agentId)}
+                    onDragEnter={(e) => handleDragEnter(e, task.id)}
+                    onDragEnd={handleDragEnd}
+                    onDragOver={handleDragOver}
+                    style={{ borderLeft: `3px solid ${agent.color}` }}
+                  >
+                    <input 
+                      type="checkbox" 
+                      className="task-checkbox"
+                      checked={task.completed}
+                      onChange={() => toggleComplete(task.id)}
                     />
-                    <div
-                      className={`task ${draggingTask === task.id ? 'dragging' : ''}`}
-                      draggable
-                      onDragStart={(e) => {
-                        handleDragStart(e, task.id, task.agentId)
-                        e.dataTransfer.setData('toIndex', index)
-                      }}
-                      onDragEnd={handleDragEnd}
-                      style={{ borderLeft: `3px solid ${agent.color}` }}
-                    >
-                      {editingTask === task.id ? (
-                        <div className="edit-mode">
-                          <input
-                            type="text"
-                            value={editContent}
-                            onChange={(e) => setEditContent(e.target.value)}
-                            onKeyPress={(e) => e.key === 'Enter' && saveEdit(task.id)}
-                            autoFocus
-                          />
-                          <button className="save-btn" onClick={() => saveEdit(task.id)}>✓</button>
-                          <button className="cancel-btn" onClick={cancelEdit}>×</button>
+                    {editingTask === task.id ? (
+                      <div className="edit-mode">
+                        <input
+                          type="text"
+                          value={editContent}
+                          onChange={(e) => setEditContent(e.target.value)}
+                          onKeyPress={(e) => e.key === 'Enter' && saveEdit(task.id)}
+                          autoFocus
+                        />
+                        <button className="save-btn" onClick={() => saveEdit(task.id)}>✓</button>
+                        <button className="cancel-btn" onClick={cancelEdit}>×</button>
+                      </div>
+                    ) : (
+                      <>
+                        <span onClick={() => startEdit(task)} className={task.completed ? 'completed' : ''}>{task.content}</span>
+                        <div className="task-actions">
+                          <button className="edit-btn" onClick={() => startEdit(task)}>✎</button>
+                          <button className="delete-btn" onClick={() => deleteTask(task.id)}>×</button>
                         </div>
-                      ) : (
-                        <>
-                          <span onClick={() => startEdit(task)}>{task.content}</span>
-                          <div className="task-actions">
-                            <button className="edit-btn" onClick={() => startEdit(task)}>✎</button>
-                            <button 
-                              className="delete-btn"
-                              onClick={() => deleteTask(task.id)}
-                            >
-                              ×
-                            </button>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  </React.Fragment>
-                ))}
-                {/* Drop zone at the end */}
-                <div 
-                  className="drop-zone"
-                  onDragOver={(e) => {
-                    e.preventDefault()
-                    e.dataTransfer.setData('taskId', '')
-                    e.dataTransfer.setData('fromAgentId', agent.id)
-                    e.dataTransfer.setData('toIndex', agentTasks.length)
-                  }}
-                  onDrop={(e) => handleDrop(e, agent.id)}
-                />
-                {agentTasks.length === 0 && (
-                  <div className="empty-column">
-                    No tasks assigned
+                      </>
+                    )}
                   </div>
-                )}
+                ))}
+                {agentTasks.length === 0 && <div className="empty-column">No tasks</div>}
               </div>
             </div>
           )
@@ -362,28 +358,18 @@ function App() {
     
     return (
       <div className="cozy-office">
-        {/* Office header */}
         <div className="office-header">
           <h2>🏢 Our Workspace</h2>
-          <p className="office-subtitle">
-            {workingCount} working • {idleCount} idle
-          </p>
+          <p className="office-subtitle">{workingCount} working • {idleCount} idle</p>
         </div>
 
-        {/* Main office scene */}
         <div className="office-scene">
-          {/* Walking agent area */}
           {walkingAgent && (
             <div className="walking-agent">
-              <span className="walking-avatar">
-                {agents.find(a => a.id === walkingAgent)?.avatar}
-              </span>
-              <span className="walking-to">→ to the printer</span>
+              <span className="walking-avatar">{agents.find(a => a.id === walkingAgent)?.avatar}</span>
+              <span className="walking-to">→ taking a walk</span>
             </div>
           )}
-
-          {/* Walking path */}
-          <div className="walking-path"></div>
 
           <div className="desks-row">
             {agents.map(agent => {
@@ -396,8 +382,9 @@ function App() {
                   key={agent.id} 
                   className={`cozy-desk ${isWorking ? 'working' : 'idle'} ${isWalking ? 'walking' : ''}`}
                   style={{ '--desk-color': agent.color }}
+                  onDragOver={handleDragOver}
+                  onDrop={(e) => handleDropToColumn(e, agent.id)}
                 >
-                  {/* Monitor with animation */}
                   <div className="monitor">
                     <div className="screen">
                       {isWorking && agent.currentTask ? (
@@ -414,29 +401,20 @@ function App() {
                     <div className="monitor-stand"></div>
                   </div>
                   
-                  {/* Agent */}
                   <div className={`agent-container ${isWorking ? 'typing' : 'relaxed'}`}>
-                    <div 
-                      className="agent-body-3d"
-                      style={{ '--agent-color': agent.color }}
-                    >
+                    <div className="agent-body-3d" style={{ '--agent-color': agent.color }}>
                       <div className="agent-head-3d">{agent.avatar}</div>
                       <div className="agent-torso"></div>
                     </div>
-                    {/* Arms */}
                     <div className="agent-arms">
                       <div className="arm left" style={{ animationDelay: isWorking ? '0s' : '2s' }}></div>
                       <div className="arm right" style={{ animationDelay: isWorking ? '0.3s' : '2.3s' }}></div>
                     </div>
                   </div>
                   
-                  {/* Desk with items */}
                   <div className="desk-3d">
                     <div className="desk-surface"></div>
-                    <div className="desk-front">
-                      <div className="desk-drawer"></div>
-                    </div>
-                    {/* Personal items */}
+                    <div className="desk-front"><div className="desk-drawer"></div></div>
                     <div className="desk-personal">
                       <div className="personal-item item-left" style={{ animation: isWorking ? 'itemPulse 1s infinite' : 'itemBounce 3s infinite' }}>
                         {agent.deskItem}
@@ -444,7 +422,6 @@ function App() {
                     </div>
                   </div>
 
-                  {/* Status pill */}
                   <div className="status-pill" style={{ backgroundColor: isWorking ? agent.color : '#555' }}>
                     {isWorking ? '💻 Working' : '💤 Idle'}
                   </div>
@@ -452,61 +429,143 @@ function App() {
               )
             })}
           </div>
-
-          {/* Office floor details */}
           <div className="floor-mat"></div>
         </div>
 
-        {/* Office stats */}
         <div className="office-stats">
-          <div className="stat-card">
-            <span className="stat-number">{Object.keys(tasks).length}</span>
-            <span className="stat-label">Total Tasks</span>
-          </div>
-          <div className="stat-card working">
-            <span className="stat-number">{workingCount}</span>
-            <span className="stat-label">Working</span>
-          </div>
-          <div className="stat-card idle">
-            <span className="stat-number">{idleCount}</span>
-            <span className="stat-label">Idle</span>
-          </div>
+          <div className="stat-card"><span className="stat-number">{Object.keys(tasks).length}</span><span className="stat-label">Active Tasks</span></div>
+          <div className="stat-card working"><span className="stat-number">{workingCount}</span><span className="stat-label">Working</span></div>
+          <div className="stat-card idle"><span className="stat-number">{Object.keys(completedTasks).length}</span><span className="stat-label">Completed</span></div>
         </div>
       </div>
     )
+  }
+
+  const renderSidebarContent = () => {
+    switch (sidebarTab) {
+      case 'all':
+        return (
+          <div className="sidebar-section">
+            <h3>📋 All Tasks</h3>
+            <div className="task-list-full">
+              {Object.values(tasks).map(task => {
+                const agent = agents.find(a => a.id === task.agentId)
+                return (
+                  <div key={task.id} className="task-list-item">
+                    <span className="task-agent" style={{ color: agent?.color }}>{agent?.avatar}</span>
+                    <span className={task.completed ? 'completed' : ''}>{task.content}</span>
+                    <input 
+                      type="checkbox" 
+                      checked={task.completed}
+                      onChange={() => toggleComplete(task.id)}
+                    />
+                  </div>
+                )
+              })}
+              {Object.keys(tasks).length === 0 && <p className="empty-message">No tasks yet</p>}
+            </div>
+          </div>
+        )
+      case 'completed':
+        return (
+          <div className="sidebar-section">
+            <h3>✅ Completed Tasks</h3>
+            <div className="task-list-full">
+              {Object.entries(completedTasks).map(([id, task]) => {
+                const agent = agents.find(a => a.id === task.agentId)
+                return (
+                  <div key={id} className="task-list-item completed">
+                    <span className="task-agent" style={{ color: agent?.color }}>{agent?.avatar}</span>
+                    <span>{task.content}</span>
+                    <button className="delete-btn-small" onClick={() => deleteTask(id)}>×</button>
+                  </div>
+                )
+              })}
+              {Object.keys(completedTasks).length === 0 && <p className="empty-message">No completed tasks yet</p>}
+            </div>
+          </div>
+        )
+      case 'agents':
+        return (
+          <div className="sidebar-section">
+            <h3>🤖 Agent Settings</h3>
+            {agents.map(agent => (
+              <div key={agent.id} className="agent-setting">
+                <div className="agent-setting-header">
+                  <span>{agent.avatar}</span>
+                  <span>{agent.name}</span>
+                  <span className="agent-role">{agent.role}</span>
+                </div>
+                <div className="agent-setting-body">
+                  <label>Desk item: <select value={agent.deskItem} disabled><option>{agent.deskItem}</option></select></label>
+                  <label>Status: <span className="status-badge" style={{ backgroundColor: agent.color }}>{agent.status}</span></label>
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      case 'notes':
+        return (
+          <div className="sidebar-section">
+            <h3>📝 Notes</h3>
+            <div className="notes-input">
+              <input
+                type="text"
+                placeholder="Add a note..."
+                value={newNote}
+                onChange={(e) => setNewNote(e.target.value)}
+                onKeyPress={(e) => e.key === 'Enter' && addNote()}
+              />
+              <button onClick={addNote}>+</button>
+            </div>
+            <div className="notes-list">
+              {notes.map(note => (
+                <div key={note.id} className="note-item">
+                  <p>{note.content}</p>
+                  <button className="delete-btn-small" onClick={() => deleteNote(note.id)}>×</button>
+                </div>
+              ))}
+              {notes.length === 0 && <p className="empty-message">No notes yet</p>}
+            </div>
+          </div>
+        )
+      default:
+        return null
+    }
   }
 
   return (
     <div className="app">
       <h1>🎯 Agent Workspace</h1>
       
-      {/* View Switcher */}
       <div className="view-switcher">
-        <button 
-          className={`view-btn ${view === 'smart' ? 'active' : ''}`}
-          onClick={() => setView('smart')}
-        >
-          📋 Task Board
-        </button>
-        <button 
-          className={`view-btn ${view === 'cozy' ? 'active' : ''}`}
-          onClick={() => setView('cozy')}
-        >
-          🏢 Office View
+        <button className={`view-btn ${view === 'smart' ? 'active' : ''}` onClick={() => setView('smart')}>📋 Task Board</button>
+        <button className={`view-btn ${view === 'cozy' ? 'active' : ''}` onClick={() => setView('cozy')}>🏢 Office View</button>
+        <button className="view-btn sidebar-toggle" onClick={() => setSidebarOpen(!sidebarOpen)}>
+          {sidebarOpen ? '◀' : '▶'} Menu
         </button>
       </div>
 
-      {/* Render selected view */}
+      {/* Sidebar */}
+      <div className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
+        <div className="sidebar-tabs">
+          <button className={sidebarTab === 'all' ? 'active' : ''} onClick={() => setSidebarTab('all')}>📋</button>
+          <button className={sidebarTab === 'completed' ? 'active' : ''} onClick={() => setSidebarTab('completed')}>✅</button>
+          <button className={sidebarTab === 'agents' ? 'active' : ''} onClick={() => setSidebarTab('agents')}>🤖</button>
+          <button className={sidebarTab === 'notes' ? 'active' : ''} onClick={() => setSidebarTab('notes')}>📝</button>
+        </div>
+        <div className="sidebar-content">
+          {renderSidebarContent()}
+        </div>
+      </div>
+
       {view === 'smart' && renderSmartView()}
       {view === 'cozy' && renderCozyView()}
 
-      {/* Stats footer */}
       <div className="stats">
-        <span>Total: {Object.keys(tasks).length} tasks</span>
+        <span>Active: {Object.keys(tasks).length}</span>
         {agents.map(agent => (
-          <span key={agent.id} style={{ color: agent.color }}>
-            {agent.avatar} {getAgentTasks(agent.id).length}
-          </span>
+          <span key={agent.id} style={{ color: agent.color }}>{agent.avatar} {getAgentTasks(agent.id).length}</span>
         ))}
       </div>
     </div>
