@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react'
 import './App.css'
 
 // Dummy agents for now - real agents later
@@ -102,13 +102,38 @@ function App() {
     e.preventDefault()
     const taskId = e.dataTransfer.getData('taskId')
     const fromAgentId = e.dataTransfer.getData('fromAgentId')
+    const toIndex = parseInt(e.dataTransfer.getData('toIndex') || '0')
 
-    if (!taskId || fromAgentId === toAgentId) return
+    if (!taskId) return
 
-    setTasks(prev => ({
-      ...prev,
-      [taskId]: { ...prev[taskId], agentId: toAgentId }
-    }))
+    if (fromAgentId === toAgentId) {
+      // Reorder within the same column
+      const agentTasks = Object.values(tasks).filter(t => t.agentId === fromAgentId)
+      const taskIds = agentTasks.map(t => t.id)
+      const fromIndex = taskIds.indexOf(taskId)
+      
+      if (fromIndex !== toIndex && fromIndex !== -1) {
+        // Remove from old position
+        taskIds.splice(fromIndex, 1)
+        // Insert at new position
+        taskIds.splice(toIndex, 0, taskId)
+        
+        // Update all tasks' agentIds to reflect new order
+        setTasks(prev => {
+          const newTasks = { ...prev }
+          taskIds.forEach((id, index) => {
+            newTasks[id] = { ...newTasks[id], agentId: toAgentId }
+          })
+          return newTasks
+        })
+      }
+    } else {
+      // Move to different column
+      setTasks(prev => ({
+        ...prev,
+        [taskId]: { ...prev[taskId], agentId: toAgentId }
+      }))
+    }
     
     setDraggingTask(null)
   }
@@ -255,43 +280,69 @@ function App() {
               </div>
               
               <div className="task-list">
-                {agentTasks.map(task => (
-                  <div
-                    key={task.id}
-                    className={`task ${draggingTask === task.id ? 'dragging' : ''}`}
-                    draggable
-                    onDragStart={(e) => handleDragStart(e, task.id, task.agentId)}
-                    onDragEnd={handleDragEnd}
-                    style={{ borderLeft: `3px solid ${agent.color}` }}
-                  >
-                    {editingTask === task.id ? (
-                      <div className="edit-mode">
-                        <input
-                          type="text"
-                          value={editContent}
-                          onChange={(e) => setEditContent(e.target.value)}
-                          onKeyPress={(e) => e.key === 'Enter' && saveEdit(task.id)}
-                          autoFocus
-                        />
-                        <button className="save-btn" onClick={() => saveEdit(task.id)}>✓</button>
-                        <button className="cancel-btn" onClick={cancelEdit}>×</button>
-                      </div>
-                    ) : (
-                      <>
-                        <span onClick={() => startEdit(task)}>{task.content}</span>
-                        <div className="task-actions">
-                          <button className="edit-btn" onClick={() => startEdit(task)}>✎</button>
-                          <button 
-                            className="delete-btn"
-                            onClick={() => deleteTask(task.id)}
-                          >
-                            ×
-                          </button>
+                {agentTasks.map((task, index) => (
+                  <React.Fragment key={task.id}>
+                    {/* Drop zone above task */}
+                    <div 
+                      className="drop-zone"
+                      onDragOver={(e) => {
+                        e.preventDefault()
+                        e.dataTransfer.setData('taskId', task.id)
+                        e.dataTransfer.setData('fromAgentId', task.agentId)
+                        e.dataTransfer.setData('toIndex', index)
+                      }}
+                      onDrop={(e) => handleDrop(e, agent.id)}
+                    />
+                    <div
+                      className={`task ${draggingTask === task.id ? 'dragging' : ''}`}
+                      draggable
+                      onDragStart={(e) => {
+                        handleDragStart(e, task.id, task.agentId)
+                        e.dataTransfer.setData('toIndex', index)
+                      }}
+                      onDragEnd={handleDragEnd}
+                      style={{ borderLeft: `3px solid ${agent.color}` }}
+                    >
+                      {editingTask === task.id ? (
+                        <div className="edit-mode">
+                          <input
+                            type="text"
+                            value={editContent}
+                            onChange={(e) => setEditContent(e.target.value)}
+                            onKeyPress={(e) => e.key === 'Enter' && saveEdit(task.id)}
+                            autoFocus
+                          />
+                          <button className="save-btn" onClick={() => saveEdit(task.id)}>✓</button>
+                          <button className="cancel-btn" onClick={cancelEdit}>×</button>
                         </div>
-                      </>
-                    )}
-                  </div>
+                      ) : (
+                        <>
+                          <span onClick={() => startEdit(task)}>{task.content}</span>
+                          <div className="task-actions">
+                            <button className="edit-btn" onClick={() => startEdit(task)}>✎</button>
+                            <button 
+                              className="delete-btn"
+                              onClick={() => deleteTask(task.id)}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </React.Fragment>
                 ))}
+                {/* Drop zone at the end */}
+                <div 
+                  className="drop-zone"
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    e.dataTransfer.setData('taskId', '')
+                    e.dataTransfer.setData('fromAgentId', agent.id)
+                    e.dataTransfer.setData('toIndex', agentTasks.length)
+                  }}
+                  onDrop={(e) => handleDrop(e, agent.id)}
+                />
                 {agentTasks.length === 0 && (
                   <div className="empty-column">
                     No tasks assigned
@@ -346,13 +397,6 @@ function App() {
                   className={`cozy-desk ${isWorking ? 'working' : 'idle'} ${isWalking ? 'walking' : ''}`}
                   style={{ '--desk-color': agent.color }}
                 >
-                  {/* Floating task if working */}
-                  {agent.currentTask && (
-                    <div className="task-bubble" style={{ backgroundColor: agent.color }}>
-                      {agent.currentTask.content}
-                    </div>
-                  )}
-
                   {/* Monitor with animation */}
                   <div className="monitor">
                     <div className="screen">
@@ -398,6 +442,11 @@ function App() {
                         {agent.deskItem}
                       </div>
                     </div>
+                  </div>
+
+                  {/* Status pill */}
+                  <div className="status-pill" style={{ backgroundColor: isWorking ? agent.color : '#555' }}>
+                    {isWorking ? '💻 Working' : '💤 Idle'}
                   </div>
                 </div>
               )
