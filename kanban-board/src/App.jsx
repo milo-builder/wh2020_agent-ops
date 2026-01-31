@@ -427,11 +427,7 @@ function App() {
           </div>
 
           {/* Office floor details */}
-          <div className="floor-details">
-            <div className="floor-plant">🪴</div>
-            <div className="floor-printer">🖨️</div>
-            <div className="floor-plant">🌿</div>
-          </div>
+          <div className="floor-mat"></div>
         </div>
 
         {/* Office stats */}
