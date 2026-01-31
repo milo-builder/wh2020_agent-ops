@@ -539,8 +539,8 @@ function App() {
       <h1>🎯 Agent Workspace</h1>
       
       <div className="view-switcher">
-        <button className={`view-btn ${view === 'smart' ? 'active' : ''}` onClick={() => setView('smart')}>📋 Task Board</button>
-        <button className={`view-btn ${view === 'cozy' ? 'active' : ''}` onClick={() => setView('cozy')}>🏢 Office View</button>
+        <button className={`view-btn ${view === 'smart' ? 'active' : ''}`} onClick={() => setView('smart')}>📋 Task Board</button>
+        <button className={`view-btn ${view === 'cozy' ? 'active' : ''}`} onClick={() => setView('cozy')}>🏢 Office View</button>
         <button className="view-btn sidebar-toggle" onClick={() => setSidebarOpen(!sidebarOpen)}>
           {sidebarOpen ? '◀' : '▶'} Menu
         </button>
