@@ -28,6 +28,41 @@ h1 {
   background-clip: text;
 }
 
+h2 {
+  text-align: center;
+  margin: 40px 0 20px;
+  font-size: 1.5rem;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* Animations */
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(0, 217, 255, 0.4); }
+  50% { box-shadow: 0 0 20px 5px rgba(0, 217, 255, 0.2); }
+}
+
+@keyframes typing {
+  0%, 100% { transform: translateY(0); }
+  25% { transform: translateY(-3px); }
+  50% { transform: translateY(0); }
+  75% { transform: translateY(-3px); }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes glow {
+  0%, 100% { box-shadow: 0 0 10px rgba(255, 255, 255, 0.1); }
+  50% { box-shadow: 0 0 30px rgba(255, 255, 255, 0.2); }
+}
+
 /* Agent Cards */
 .agent-cards {
   display: flex;
@@ -45,7 +80,8 @@ h1 {
   border: 2px solid;
   border-radius: 12px;
   padding: 15px 20px;
-  min-width: 280px;
+  min-width: 320px;
+  max-width: 400px;
   backdrop-filter: blur(10px);
   transition: all 0.3s ease;
 }
@@ -53,6 +89,10 @@ h1 {
 .agent-card:hover {
   background: rgba(255, 255, 255, 0.08);
   transform: translateY(-2px);
+}
+
+.agent-card.pulse {
+  animation: pulse 2s infinite;
 }
 
 .agent-avatar {
@@ -64,6 +104,11 @@ h1 {
   justify-content: center;
   background: rgba(255, 255, 255, 0.1);
   border-radius: 50%;
+  transition: all 0.3s ease;
+}
+
+.agent-info {
+  flex: 1;
 }
 
 .agent-info h3 {
@@ -79,8 +124,18 @@ h1 {
 
 .agent-status {
   font-size: 0.8rem;
-  color: rgba(255, 255, 255, 0.7);
-  text-transform: capitalize;
+  display: block;
+}
+
+.current-task {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.6);
+  margin-top: 4px;
+  font-style: italic;
+  max-width: 180px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .agent-stats {
@@ -192,6 +247,8 @@ h1 {
   font-size: 1.2rem;
   text-transform: uppercase;
   letter-spacing: 1px;
+  margin: 0;
+  text-align: left;
 }
 
 .task-list {
@@ -228,6 +285,11 @@ h1 {
 
 .task:active {
   cursor: grabbing;
+}
+
+.task.dragging {
+  opacity: 0.5;
+  transform: scale(0.95);
 }
 
 .task[draggable="true"] {
@@ -346,6 +408,103 @@ h1 {
 .delete-btn:hover {
   background: rgba(255, 100, 100, 0.4);
   transform: scale(1.1);
+}
+
+/* Office Animation Section */
+.office-section {
+  margin-top: 50px;
+  padding: 30px;
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.office-floor {
+  display: flex;
+  gap: 30px;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding: 20px;
+}
+
+.office-desk {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 30px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 12px;
+  border: 2px solid;
+  min-width: 150px;
+  transition: all 0.3s ease;
+}
+
+.office-desk:hover {
+  background: rgba(255, 255, 255, 0.05);
+  transform: translateY(-5px);
+}
+
+.desk-avatar {
+  font-size: 3rem;
+  width: 80px;
+  height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  position: relative;
+  transition: all 0.3s ease;
+}
+
+.desk-avatar.typing {
+  animation: float 2s ease-in-out infinite;
+}
+
+.status-indicator {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #1a1a2e;
+}
+
+.desk-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.desk-status {
+  height: 24px;
+}
+
+.typing-indicator {
+  display: flex;
+  gap: 4px;
+}
+
+.typing-indicator span {
+  width: 8px;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+  animation: typing 1.4s infinite ease-in-out;
+}
+
+.typing-indicator span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.typing-indicator span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+.idle-status {
+  font-size: 1.2rem;
+  opacity: 0.5;
 }
 
 /* Stats */
