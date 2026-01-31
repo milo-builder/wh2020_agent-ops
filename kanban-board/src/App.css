@@ -14,7 +14,7 @@ body {
 
 .app {
   padding: 20px;
-  max-width: 1400px;
+  max-width: 1600px;
   margin: 0 auto;
 }
 
@@ -28,11 +28,92 @@ h1 {
   background-clip: text;
 }
 
+/* Agent Cards */
+.agent-cards {
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+  margin-bottom: 30px;
+  flex-wrap: wrap;
+}
+
+.agent-card {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid;
+  border-radius: 12px;
+  padding: 15px 20px;
+  min-width: 280px;
+  backdrop-filter: blur(10px);
+  transition: all 0.3s ease;
+}
+
+.agent-card:hover {
+  background: rgba(255, 255, 255, 0.08);
+  transform: translateY(-2px);
+}
+
+.agent-avatar {
+  font-size: 2.5rem;
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+}
+
+.agent-info h3 {
+  font-size: 1.1rem;
+  margin-bottom: 2px;
+}
+
+.agent-info p {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin-bottom: 4px;
+}
+
+.agent-status {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.7);
+  text-transform: capitalize;
+}
+
+.agent-stats {
+  margin-left: auto;
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+/* Add Task */
 .add-task {
   display: flex;
   gap: 10px;
   margin-bottom: 30px;
   justify-content: center;
+  flex-wrap: wrap;
+}
+
+.agent-select {
+  padding: 12px 20px;
+  font-size: 1rem;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e0e0e0;
+  outline: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.agent-select:focus {
+  background: rgba(255, 255, 255, 0.15);
+  box-shadow: 0 0 0 2px #00d9ff;
 }
 
 .add-task input {
@@ -42,7 +123,7 @@ h1 {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.1);
   color: #e0e0e0;
-  width: 300px;
+  width: 250px;
   outline: none;
   transition: all 0.2s ease;
 }
@@ -73,6 +154,7 @@ h1 {
   box-shadow: 0 5px 20px rgba(0, 217, 255, 0.3);
 }
 
+/* Board Columns */
 .board {
   display: flex;
   gap: 20px;
@@ -84,26 +166,46 @@ h1 {
   background: rgba(255, 255, 255, 0.05);
   border-radius: 12px;
   padding: 20px;
-  min-width: 300px;
-  max-width: 350px;
+  min-width: 320px;
+  max-width: 400px;
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 3px solid;
+  transition: all 0.3s ease;
+}
+
+.column:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.column-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.column-avatar {
+  font-size: 1.5rem;
 }
 
 .column h2 {
-  text-align: center;
-  margin-bottom: 15px;
   font-size: 1.2rem;
-  color: #00d9ff;
   text-transform: uppercase;
-  letter-spacing: 2px;
+  letter-spacing: 1px;
 }
 
 .task-list {
-  min-height: 100px;
+  min-height: 200px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.empty-column {
+  text-align: center;
+  color: rgba(255, 255, 255, 0.3);
+  padding: 30px 20px;
+  font-style: italic;
 }
 
 .task {
@@ -121,7 +223,7 @@ h1 {
 
 .task:hover {
   background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(0, 217, 255, 0.3);
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
 .task:active {
@@ -198,9 +300,9 @@ h1 {
 }
 
 .edit-btn {
-  background: rgba(0, 217, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
   border: none;
-  color: #00d9ff;
+  color: rgba(255, 255, 255, 0.6);
   width: 24px;
   height: 24px;
   border-radius: 4px;
@@ -210,7 +312,8 @@ h1 {
 }
 
 .edit-btn:hover {
-  background: rgba(0, 217, 255, 0.4);
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
 }
 
 .task span {
@@ -221,7 +324,7 @@ h1 {
 }
 
 .task span:hover {
-  color: #00d9ff;
+  color: #fff;
 }
 
 .delete-btn {
@@ -245,6 +348,7 @@ h1 {
   transform: scale(1.1);
 }
 
+/* Stats */
 .stats {
   display: flex;
   gap: 20px;

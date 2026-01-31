@@ -1,155 +1,96 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import './App.css'
 
-const initialData = {
-  tasks: {
-    'task-1': { id: 'task-1', content: 'Set up GitHub OAuth' },
-    'task-2': { id: 'task-2', content: 'Build Kanban board' },
-    'task-3': { id: 'task-3', content: 'Create dashboard project' },
-    'task-4': { id: 'task-4', content: 'Explore avatar animation' },
-  },
-  columns: {
-    'column-1': {
-      id: 'column-1',
-      title: 'To Do',
-      taskIds: ['task-1', 'task-2', 'task-3', 'task-4'],
-    },
-    'column-2': {
-      id: 'column-2',
-      title: 'In Progress',
-      taskIds: [],
-    },
-    'column-3': {
-      id: 'column-3',
-      title: 'Done',
-      taskIds: [],
-    },
-  },
-  columnOrder: ['column-1', 'column-2', 'column-3'],
+// Dummy agents for now - real agents later
+const initialAgents = [
+  { id: 'agent-1', name: 'Milo', avatar: '🦞', status: 'idle', color: '#00d9ff', role: 'General Assistant' },
+  { id: 'agent-2', name: 'Clawd', avatar: '🤖', status: 'idle', color: '#00ff88', role: 'Coding Agent' },
+  { id: 'agent-3', name: 'Agent 3', avatar: '👾', status: 'idle', color: '#ff6464', role: 'Data Analyst' },
+]
+
+const initialTasks = {
+  'task-1': { id: 'task-1', content: 'Set up GitHub OAuth', agentId: 'agent-1' },
+  'task-2': { id: 'task-2', content: 'Build Kanban board', agentId: 'agent-1' },
+  'task-3': { id: 'task-3', content: 'Create dashboard UI', agentId: 'agent-2' },
+  'task-4': { id: 'task-4', content: 'Analyze data pipeline', agentId: 'agent-3' },
+  'task-5': { id: 'task-5', content: 'Test API integration', agentId: 'agent-2' },
 }
 
 function App() {
-  const [data, setData] = useState(initialData)
+  const [agents] = useState(initialAgents)
+  const [tasks, setTasks] = useState(initialTasks)
   const [newTask, setNewTask] = useState('')
-  const [draggingTask, setDraggingTask] = useState(null)
-  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 })
+  const [selectedAgent, setSelectedAgent] = useState('agent-1')
   const [editingTask, setEditingTask] = useState(null)
   const [editContent, setEditContent] = useState('')
 
   useEffect(() => {
-    const saved = localStorage.getItem('kanban-data')
+    const saved = localStorage.getItem('agent-kanban-data')
     if (saved) {
-      setData(JSON.parse(saved))
+      const data = JSON.parse(saved)
+      setTasks(data.tasks || initialTasks)
     }
   }, [])
 
   useEffect(() => {
-    localStorage.setItem('kanban-data', JSON.stringify(data))
-  }, [data])
+    localStorage.setItem('agent-kanban-data', JSON.stringify({ tasks }))
+  }, [tasks])
 
-  const handleDragStart = useCallback((e, task, columnId, index) => {
-    e.dataTransfer.setData('taskId', task.id)
-    e.dataTransfer.setData('fromColumn', columnId)
-    e.dataTransfer.setData('fromIndex', index)
+  // Native drag and drop
+  const handleDragStart = (e, taskId, fromAgentId) => {
+    e.dataTransfer.setData('taskId', taskId)
+    e.dataTransfer.setData('fromAgentId', fromAgentId)
     e.dataTransfer.effectAllowed = 'move'
-    
-    // Create custom drag image centered on cursor
-    const dragImage = document.createElement('div')
-    dragImage.style.cssText = `
-      position: absolute;
-      top: -1000px;
-      left: -1000px;
-      padding: 15px 20px;
-      background: rgba(255,255,255,0.15);
-      border: 1px solid rgba(0,217,255,0.5);
-      border-radius: 8px;
-      color: #e0e0e0;
-      font-family: inherit;
-      font-size: 14px;
-      box-shadow: 0 10px 30px rgba(0,217,255,0.3);
-    `
-    dragImage.textContent = task.content
-    document.body.appendChild(dragImage)
-    e.dataTransfer.setDragImage(dragImage, dragImage.offsetWidth / 2, dragImage.offsetHeight / 2)
-    setTimeout(() => document.body.removeChild(dragImage), 0)
-  }, [])
+  }
 
-  const handleDragOver = useCallback((e) => {
+  const handleDragOver = (e) => {
     e.preventDefault()
     e.dataTransfer.dropEffect = 'move'
-  }, [])
+  }
 
-  const handleDrop = useCallback((e, toColumnId, toIndex) => {
+  const handleDrop = (e, toAgentId) => {
     e.preventDefault()
     const taskId = e.dataTransfer.getData('taskId')
-    const fromColumnId = e.dataTransfer.getData('fromColumn')
-    const fromIndex = parseInt(e.dataTransfer.getData('fromIndex'))
+    const fromAgentId = e.dataTransfer.getData('fromAgentId')
 
-    if (!taskId || fromColumnId === toColumnId && fromIndex === toIndex) return
+    if (!taskId || fromAgentId === toAgentId) return
 
-    setData(prev => {
-      const newData = { ...prev }
-      const fromColumn = { ...newData.columns[fromColumnId] }
-      const toColumn = { ...newData.columns[toColumnId] }
-      
-      const newFromTaskIds = [...fromColumn.taskIds]
-      const newToTaskIds = fromColumnId === toColumnId ? newFromTaskIds : [...toColumn.taskIds]
-      
-      newFromTaskIds.splice(fromIndex, 1)
-      
-      if (fromColumnId === toColumnId) {
-        newFromTaskIds.splice(toIndex, 0, taskId)
-        newData.columns[fromColumnId] = { ...fromColumn, taskIds: newFromTaskIds }
-      } else {
-        newToTaskIds.splice(toIndex, 0, taskId)
-        newData.columns[fromColumnId] = { ...fromColumn, taskIds: newFromTaskIds }
-        newData.columns[toColumnId] = { ...toColumn, taskIds: newToTaskIds }
-      }
-      
-      return newData
-    })
-  }, [])
+    setTasks(prev => ({
+      ...prev,
+      [taskId]: { ...prev[taskId], agentId: toAgentId }
+    }))
+
+    // Update agent status
+    updateAgentStatus(toAgentId, 'working')
+    setTimeout(() => updateAgentStatus(fromAgentId, 'idle'), 1000)
+  }
+
+  const updateAgentStatus = (agentId, status) => {
+    // In real implementation, this would update agent state
+    console.log(`Agent ${agentId} status: ${status}`)
+  }
 
   const addTask = () => {
     if (!newTask.trim()) return
 
     const newTaskId = `task-${Date.now()}`
-    const newTaskObj = {
+    const newTask = {
       id: newTaskId,
       content: newTask,
+      agentId: selectedAgent,
     }
 
-    setData({
-      ...data,
-      tasks: {
-        ...data.tasks,
-        [newTaskId]: newTaskObj,
-      },
-      columns: {
-        ...data.columns,
-        'column-1': {
-          ...data.columns['column-1'],
-          taskIds: [newTaskId, ...data.columns['column-1'].taskIds],
-        },
-      },
-    })
+    setTasks(prev => ({
+      ...prev,
+      [newTaskId]: newTask
+    }))
     setNewTask('')
   }
 
-  const deleteTask = (taskId, columnId) => {
-    const column = data.columns[columnId]
-    const newTaskIds = column.taskIds.filter((id) => id !== taskId)
-
-    setData({
-      ...data,
-      columns: {
-        ...data.columns,
-        [columnId]: {
-          ...column,
-          taskIds: newTaskIds,
-        },
-      },
-    })
+  const deleteTask = (taskId) => {
+    const newTasks = { ...tasks }
+    delete newTasks[taskId]
+    setTasks(newTasks)
   }
 
   const startEdit = (task) => {
@@ -160,16 +101,10 @@ function App() {
   const saveEdit = (taskId) => {
     if (!editContent.trim()) return
 
-    setData({
-      ...data,
-      tasks: {
-        ...data.tasks,
-        [taskId]: {
-          ...data.tasks[taskId],
-          content: editContent,
-        },
-      },
-    })
+    setTasks(prev => ({
+      ...prev,
+      [taskId]: { ...prev[taskId], content: editContent }
+    }))
     setEditingTask(null)
     setEditContent('')
   }
@@ -179,11 +114,60 @@ function App() {
     setEditContent('')
   }
 
+  const getAgentTasks = (agentId) => {
+    return Object.values(tasks).filter(task => task.agentId === agentId)
+  }
+
+  const getStatusIcon = (status) => {
+    switch (status) {
+      case 'idle': return '💤'
+      case 'working': return '💻'
+      case 'thinking': return '🤔'
+      case 'done': return '✅'
+      default: return '💤'
+    }
+  }
+
   return (
     <div className="app">
-      <h1>🎯 Project Kanban</h1>
+      <h1>🎯 Multi-Agent Task Manager</h1>
       
+      {/* Agent Cards */}
+      <div className="agent-cards">
+        {agents.map(agent => (
+          <div 
+            key={agent.id} 
+            className="agent-card"
+            style={{ borderColor: agent.color }}
+          >
+            <div className="agent-avatar">{agent.avatar}</div>
+            <div className="agent-info">
+              <h3>{agent.name}</h3>
+              <p>{agent.role}</p>
+              <span className="agent-status">
+                {getStatusIcon(agent.status)} {agent.status}
+              </span>
+            </div>
+            <div className="agent-stats">
+              {getAgentTasks(agent.id).length} tasks
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Add Task */}
       <div className="add-task">
+        <select 
+          value={selectedAgent} 
+          onChange={(e) => setSelectedAgent(e.target.value)}
+          className="agent-select"
+        >
+          {agents.map(agent => (
+            <option key={agent.id} value={agent.id}>
+              {agent.avatar} {agent.name}
+            </option>
+          ))}
+        </select>
         <input
           type="text"
           placeholder="Add new task..."
@@ -194,26 +178,30 @@ function App() {
         <button onClick={addTask}>Add Task</button>
       </div>
 
+      {/* Agent Columns */}
       <div className="board">
-        {data.columnOrder.map((columnId) => {
-          const column = data.columns[columnId]
-          const tasks = column.taskIds.map((taskId) => data.tasks[taskId])
-
+        {agents.map(agent => {
+          const agentTasks = getAgentTasks(agent.id)
           return (
             <div 
-              key={column.id} 
+              key={agent.id} 
               className="column"
+              style={{ borderColor: agent.color }}
               onDragOver={handleDragOver}
-              onDrop={(e) => handleDrop(e, columnId, tasks.length)}
+              onDrop={(e) => handleDrop(e, agent.id)}
             >
-              <h2>{column.title}</h2>
+              <div className="column-header" style={{ color: agent.color }}>
+                <span className="column-avatar">{agent.avatar}</span>
+                <h2>{agent.name}</h2>
+              </div>
+              
               <div className="task-list">
-                {tasks.map((task, index) => (
+                {agentTasks.map(task => (
                   <div
                     key={task.id}
                     className="task"
                     draggable
-                    onDragStart={(e) => handleDragStart(e, task, columnId, index)}
+                    onDragStart={(e) => handleDragStart(e, task.id, task.agentId)}
                   >
                     {editingTask === task.id ? (
                       <div className="edit-mode">
@@ -234,7 +222,7 @@ function App() {
                           <button className="edit-btn" onClick={() => startEdit(task)}>✎</button>
                           <button 
                             className="delete-btn"
-                            onClick={() => deleteTask(task.id, column.id)}
+                            onClick={() => deleteTask(task.id)}
                           >
                             ×
                           </button>
@@ -243,17 +231,25 @@ function App() {
                     )}
                   </div>
                 ))}
+                {agentTasks.length === 0 && (
+                  <div className="empty-column">
+                    No tasks assigned
+                  </div>
+                )}
               </div>
             </div>
           )
         })}
       </div>
 
+      {/* Stats */}
       <div className="stats">
-        <span>Total: {Object.keys(data.tasks).length} tasks</span>
-        <span>To Do: {data.columns['column-1'].taskIds.length}</span>
-        <span>In Progress: {data.columns['column-2'].taskIds.length}</span>
-        <span>Done: {data.columns['column-3'].taskIds.length}</span>
+        <span>Total: {Object.keys(tasks).length} tasks</span>
+        {agents.map(agent => (
+          <span key={agent.id}>
+            {agent.avatar} {getAgentTasks(agent.id).length}
+          </span>
+        ))}
       </div>
     </div>
   )
