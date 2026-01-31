@@ -39,6 +39,18 @@ function App() {
   const [stretchTimer, setStretchTimer] = useState(0)
   const dragItemRef = useRef(null)
   const dragOverItemRef = useRef(null)
+  const sidebarRef = useRef(null)
+
+  // Close sidebar when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (sidebarOpen && sidebarRef.current && !sidebarRef.current.contains(e.target)) {
+        setSidebarOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [sidebarOpen])
 
   // Walking timer
   useEffect(() => {
@@ -92,68 +104,75 @@ function App() {
     )
   }, [tasks])
 
-  // Drag and drop for reordering
-  const handleDragStart = (e, taskId, agentId) => {
+  // Drag and drop for reordering - simplified approach
+  const handleTaskDragStart = (e, taskId, agentId) => {
     setDraggingTask(taskId)
-    dragItemRef.current = taskId
+    e.dataTransfer.setData('taskId', taskId)
+    e.dataTransfer.setData('fromAgentId', agentId)
     e.dataTransfer.effectAllowed = 'move'
   }
 
-  const handleDragEnter = (e, taskId) => {
-    dragOverItemRef.current = taskId
+  const handleTaskDragOver = (e) => {
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+  }
+
+  const handleTaskDrop = (e, targetTaskId, targetAgentId) => {
+    e.preventDefault()
+    const draggedTaskId = e.dataTransfer.getData('taskId')
+    const fromAgentId = e.dataTransfer.getData('fromAgentId')
+    
+    if (!draggedTaskId || draggedTaskId === targetTaskId) {
+      setDraggingTask(null)
+      return
+    }
+
+    if (fromAgentId === targetAgentId) {
+      // Reorder within same column
+      const agentTasks = Object.values(tasks).filter(t => t.agentId === targetAgentId && !t.completed)
+      const taskIds = agentTasks.map(t => t.id)
+      const fromIndex = taskIds.indexOf(draggedTaskId)
+      const toIndex = taskIds.indexOf(targetTaskId)
+      
+      if (fromIndex !== -1 && toIndex !== -1 && fromIndex !== toIndex) {
+        const newOrder = [...taskIds]
+        const [moved] = newOrder.splice(fromIndex, 1)
+        newOrder.splice(toIndex, 0, moved)
+        
+        setTasks(prev => {
+          const newTasks = { ...prev }
+          newOrder.forEach((id, idx) => {
+            newTasks[id] = { ...newTasks[id], agentId: targetAgentId }
+          })
+          return newTasks
+        })
+      }
+    } else {
+      // Move to different column
+      setTasks(prev => ({
+        ...prev,
+        [draggedTaskId]: { ...prev[draggedTaskId], agentId: targetAgentId }
+      }))
+    }
+    setDraggingTask(null)
+  }
+
+  const handleColumnDrop = (e, toAgentId) => {
+    e.preventDefault()
+    const draggedTaskId = e.dataTransfer.getData('taskId')
+    const fromAgentId = e.dataTransfer.getData('fromAgentId')
+    
+    if (draggedTaskId && fromAgentId !== toAgentId) {
+      setTasks(prev => ({
+        ...prev,
+        [draggedTaskId]: { ...prev[draggedTaskId], agentId: toAgentId }
+      }))
+    }
+    setDraggingTask(null)
   }
 
   const handleDragEnd = () => {
-    if (dragItemRef.current && dragOverItemRef.current && dragItemRef.current !== dragOverItemRef.current) {
-      const agentId = tasks[dragItemRef.current]?.agentId
-      const targetAgentId = tasks[dragOverItemRef.current]?.agentId
-      
-      if (agentId === targetAgentId) {
-        // Reorder within same column
-        const agentTasks = Object.values(tasks).filter(t => t.agentId === agentId && !t.completed)
-        const taskIds = agentTasks.map(t => t.id)
-        const fromIndex = taskIds.indexOf(dragItemRef.current)
-        const toIndex = taskIds.indexOf(dragOverItemRef.current)
-        
-        if (fromIndex !== toIndex) {
-          const newOrder = [...taskIds]
-          newOrder.splice(fromIndex, 1)
-          newOrder.splice(toIndex, 0, newOrder.splice(fromIndex, 1)[0])
-          
-          setTasks(prev => {
-            const newTasks = { ...prev }
-            newOrder.forEach((id, idx) => {
-              newTasks[id] = { ...newTasks[id], agentId: agentId }
-            })
-            return newTasks
-          })
-        }
-      }
-    }
     setDraggingTask(null)
-    dragItemRef.current = null
-    dragOverItemRef.current = null
-  }
-
-  const handleDropToColumn = (e, toAgentId) => {
-    e.preventDefault()
-    if (dragItemRef.current) {
-      const fromAgentId = tasks[dragItemRef.current]?.agentId
-      if (fromAgentId !== toAgentId) {
-        setTasks(prev => ({
-          ...prev,
-          [dragItemRef.current]: { ...prev[dragItemRef.current], agentId: toAgentId }
-        }))
-      }
-    }
-    setDraggingTask(null)
-    dragItemRef.current = null
-    dragOverItemRef.current = null
-  }
-
-  const handleDragOver = (e) => {
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
   }
 
   const addTask = () => {
@@ -306,12 +325,12 @@ function App() {
                 {agentTasks.map(task => (
                   <div
                     key={task.id}
-                    className={`task ${draggingTask === task.id ? 'dragging' : ''} ${dragOverItemRef.current === task.id ? 'drag-over' : ''}`}
+                    className={`task ${draggingTask === task.id ? 'dragging' : ''}`}
                     draggable
-                    onDragStart={(e) => handleDragStart(e, task.id, task.agentId)}
-                    onDragEnter={(e) => handleDragEnter(e, task.id)}
+                    onDragStart={(e) => handleTaskDragStart(e, task.id, task.agentId)}
+                    onDragOver={handleTaskDragOver}
+                    onDrop={(e) => handleTaskDrop(e, task.id, agent.id)}
                     onDragEnd={handleDragEnd}
-                    onDragOver={handleDragOver}
                     style={{ borderLeft: `3px solid ${agent.color}` }}
                   >
                     <input 
@@ -343,6 +362,11 @@ function App() {
                     )}
                   </div>
                 ))}
+                <div 
+                  className="drop-zone"
+                  onDragOver={handleTaskDragOver}
+                  onDrop={(e) => handleColumnDrop(e, agent.id)}
+                />
                 {agentTasks.length === 0 && <div className="empty-column">No tasks</div>}
               </div>
             </div>
@@ -538,7 +562,7 @@ function App() {
     <div className="app">
       <h1>🎯 Agent Workspace</h1>
       
-      <div className="view-switcher">
+      <div className={`view-switcher ${sidebarOpen ? 'with-sidebar' : ''}`}>
         <button className={`view-btn ${view === 'smart' ? 'active' : ''}`} onClick={() => setView('smart')}>📋 Task Board</button>
         <button className={`view-btn ${view === 'cozy' ? 'active' : ''}`} onClick={() => setView('cozy')}>🏢 Office View</button>
         <button className="view-btn sidebar-toggle" onClick={() => setSidebarOpen(!sidebarOpen)}>
@@ -547,7 +571,7 @@ function App() {
       </div>
 
       {/* Sidebar */}
-      <div className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
+      <div className={`sidebar ${sidebarOpen ? 'open' : ''}`} ref={sidebarRef}>
         <div className="sidebar-tabs">
           <button className={sidebarTab === 'all' ? 'active' : ''} onClick={() => setSidebarTab('all')}>📋</button>
           <button className={sidebarTab === 'completed' ? 'active' : ''} onClick={() => setSidebarTab('completed')}>✅</button>

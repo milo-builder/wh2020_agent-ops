@@ -86,6 +86,11 @@ h1 {
   gap: 10px;
   justify-content: center;
   margin-bottom: 30px;
+  transition: all 0.3s ease;
+}
+
+.view-switcher.with-sidebar {
+  justify-content: center;
 }
 
 .view-btn {
