@@ -3,9 +3,9 @@ import './App.css'
 
 // Dummy agents for now - real agents later
 const initialAgents = [
-  { id: 'agent-1', name: 'Milo', avatar: '🦞', status: 'idle', currentTask: null, color: '#00d9ff', role: 'General Assistant' },
-  { id: 'agent-2', name: 'Clawd', avatar: '🤖', status: 'idle', currentTask: null, color: '#00ff88', role: 'Coding Agent' },
-  { id: 'agent-3', name: 'Agent 3', avatar: '👾', status: 'idle', currentTask: null, color: '#ff6464', role: 'Data Analyst' },
+  { id: 'agent-1', name: 'Milo', avatar: '🦞', status: 'idle', currentTask: null, color: '#00d9ff', role: 'General Assistant', deskItem: '☕️', hobby: 'reads docs' },
+  { id: 'agent-2', name: 'Clawd', avatar: '🤖', status: 'idle', currentTask: null, color: '#00ff88', role: 'Coding Agent', deskItem: '🔧', hobby: 'debugs' },
+  { id: 'agent-3', name: 'Agent 3', avatar: '👾', status: 'idle', currentTask: null, color: '#ff6464', role: 'Data Analyst', deskItem: '📈', hobby: 'analyzes' },
 ]
 
 const initialTasks = {
@@ -17,6 +17,7 @@ const initialTasks = {
 }
 
 function App() {
+  const [view, setView] = useState('smart') // 'smart', 'cozy', 'kanban'
   const [agents, setAgents] = useState(initialAgents)
   const [tasks, setTasks] = useState(initialTasks)
   const [newTask, setNewTask] = useState('')
@@ -31,11 +32,17 @@ function App() {
       const data = JSON.parse(saved)
       setTasks(data.tasks || initialTasks)
     }
+    
+    const savedView = localStorage.getItem('agent-kanban-view')
+    if (savedView) {
+      setView(savedView)
+    }
   }, [])
 
   useEffect(() => {
     localStorage.setItem('agent-kanban-data', JSON.stringify({ tasks }))
-  }, [tasks])
+    localStorage.setItem('agent-kanban-view', view)
+  }, [tasks, view])
 
   // Update agent status based on tasks
   useEffect(() => {
@@ -145,10 +152,8 @@ function App() {
     }
   }
 
-  return (
-    <div className="app">
-      <h1>🎯 Multi-Agent Task Manager</h1>
-      
+  const renderSmartView = () => (
+    <>
       {/* Agent Cards */}
       <div className="agent-cards">
         {agents.map(agent => {
@@ -275,38 +280,229 @@ function App() {
           )
         })}
       </div>
+    </>
+  )
 
-      {/* Office Animation */}
-      <div className="office-section">
-        <h2>🏢 Agent Workspace</h2>
-        <div className="office-floor">
+  const renderCozyView = () => (
+    <div className="cozy-office">
+      <div className="office-room">
+        <div className="room-decoration left">
+          <div className="plant">🪴</div>
+          <div className="bookshelf">📚</div>
+          <div className="clock">🕐</div>
+        </div>
+        
+        <div className="desks-row">
+          {agents.map(agent => {
+            const agentTasks = getAgentTasks(agent.id)
+            const isWorking = agent.status === 'working'
+            
+            return (
+              <div 
+                key={agent.id} 
+                className={`cozy-desk ${isWorking ? 'working' : ''}`}
+                style={{ '--desk-color': agent.color }}
+              >
+                <div className="desk-top"></div>
+                <div className="desk-body">
+                  {/* Monitor */}
+                  <div className="monitor">
+                    <div className="screen">
+                      {isWorking ? (
+                        <div className="code-scroll">
+                          <span>{'>'}</span>
+                          <span className="typing" style={{ '--delay': '0s' }}>{'>'}</span>
+                          <span className="typing" style={{ '--delay': '0.2s' }}>{'>'}</span>
+                        </div>
+                      ) : (
+                        <div className="screen-idle">
+                          {agent.hobby}
+                        </div>
+                      )}
+                    </div>
+                    <div className="monitor-stand"></div>
+                  </div>
+                  
+                  {/* Agent */}
+                  <div className={`agent-figure ${isWorking ? 'typing' : 'idle'}`}>
+                    <div className="agent-head">{agent.avatar}</div>
+                    <div className="agent-body"></div>
+                  </div>
+                  
+                  {/* Desk items */}
+                  <div className="desk-items">
+                    <div className="item item-1">{agent.deskItem}</div>
+                    <div className="item item-2">📝</div>
+                  </div>
+                </div>
+                
+                {/* Name tag */}
+                <div className="name-tag" style={{ backgroundColor: agent.color }}>
+                  {agent.name}
+                </div>
+                
+                {/* Task indicator */}
+                {agent.currentTask && (
+                  <div className="task-bubble" style={{ backgroundColor: agent.color }}>
+                    {agent.currentTask.content}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+        
+        <div className="room-decoration right">
+          <div className="window">🌆</div>
+          <div className="couch">🛋️</div>
+          <div className="lamp">💡</div>
+        </div>
+      </div>
+      
+      {/* Office stats */}
+      <div className="office-stats">
+        <div className="stat-bubble">
+          <span className="stat-icon">📋</span>
+          <span className="stat-value">{Object.keys(tasks).length}</span>
+          <span className="stat-label">Total Tasks</span>
+        </div>
+        <div className="stat-bubble working">
+          <span className="stat-icon">💻</span>
+          <span className="stat-value">{agents.filter(a => a.status === 'working').length}</span>
+          <span className="stat-label">Working</span>
+        </div>
+        <div className="stat-bubble idle">
+          <span className="stat-icon">💤</span>
+          <span className="stat-value">{agents.filter(a => a.status === 'idle').length}</span>
+          <span className="stat-label">Idle</span>
+        </div>
+      </div>
+    </div>
+  )
+
+  const renderKanbanView = () => (
+    <>
+      <div className="add-task">
+        <select 
+          value={selectedAgent} 
+          onChange={(e) => setSelectedAgent(e.target.value)}
+          className="agent-select"
+        >
           {agents.map(agent => (
+            <option key={agent.id} value={agent.id}>
+              {agent.avatar} {agent.name}
+            </option>
+          ))}
+        </select>
+        <input
+          type="text"
+          placeholder="Add new task..."
+          value={newTask}
+          onChange={(e) => setNewTask(e.target.value)}
+          onKeyPress={(e) => e.key === 'Enter' && addTask()}
+        />
+        <button onClick={addTask}>Add Task</button>
+      </div>
+
+      <div className="board">
+        {agents.map(agent => {
+          const agentTasks = getAgentTasks(agent.id)
+          return (
             <div 
               key={agent.id} 
-              className="office-desk"
+              className="column"
               style={{ borderColor: agent.color }}
+              onDragOver={handleDragOver}
+              onDrop={(e) => handleDrop(e, agent.id)}
             >
-              <div className={`desk-avatar ${agent.status === 'working' ? 'typing' : ''}`}
-                   style={{ backgroundColor: `${agent.color}20` }}>
-                {agent.avatar}
-                <div className="status-indicator" style={{ backgroundColor: agent.color }}></div>
+              <div className="column-header" style={{ color: agent.color }}>
+                <span className="column-avatar">{agent.avatar}</span>
+                <h2>{agent.name}</h2>
               </div>
-              <div className="desk-label">{agent.name}</div>
-              <div className="desk-status">
-                {agent.status === 'working' ? (
-                  <span className="typing-indicator">
-                    <span></span><span></span><span></span>
-                  </span>
-                ) : (
-                  <span className="idle-status">💤</span>
+              
+              <div className="task-list">
+                {agentTasks.map(task => (
+                  <div
+                    key={task.id}
+                    className={`task ${draggingTask === task.id ? 'dragging' : ''}`}
+                    draggable
+                    onDragStart={(e) => handleDragStart(e, task.id, task.agentId)}
+                    onDragEnd={handleDragEnd}
+                    style={{ borderLeft: `3px solid ${agent.color}` }}
+                  >
+                    {editingTask === task.id ? (
+                      <div className="edit-mode">
+                        <input
+                          type="text"
+                          value={editContent}
+                          onChange={(e) => setEditContent(e.target.value)}
+                          onKeyPress={(e) => e.key === 'Enter' && saveEdit(task.id)}
+                          autoFocus
+                        />
+                        <button className="save-btn" onClick={() => saveEdit(task.id)}>✓</button>
+                        <button className="cancel-btn" onClick={cancelEdit}>×</button>
+                      </div>
+                    ) : (
+                      <>
+                        <span onClick={() => startEdit(task)}>{task.content}</span>
+                        <div className="task-actions">
+                          <button className="edit-btn" onClick={() => startEdit(task)}>✎</button>
+                          <button 
+                            className="delete-btn"
+                            onClick={() => deleteTask(task.id)}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ))}
+                {agentTasks.length === 0 && (
+                  <div className="empty-column">
+                    No tasks assigned
+                  </div>
                 )}
               </div>
             </div>
-          ))}
-        </div>
+          )
+        })}
+      </div>
+    </>
+  )
+
+  return (
+    <div className="app">
+      <h1>🎯 Multi-Agent Task Manager</h1>
+      
+      {/* View Switcher */}
+      <div className="view-switcher">
+        <button 
+          className={`view-btn ${view === 'smart' ? 'active' : ''}`}
+          onClick={() => setView('smart')}
+        >
+          🖥️ Smart Desk
+        </button>
+        <button 
+          className={`view-btn ${view === 'cozy' ? 'active' : ''}`}
+          onClick={() => setView('cozy')}
+        >
+          🏢 Cozy Office
+        </button>
+        <button 
+          className={`view-btn ${view === 'kanban' ? 'active' : ''}`}
+          onClick={() => setView('kanban')}
+        >
+          📋 Kanban
+        </button>
       </div>
 
-      {/* Stats */}
+      {/* Render selected view */}
+      {view === 'smart' && renderSmartView()}
+      {view === 'cozy' && renderCozyView()}
+      {view === 'kanban' && renderKanbanView()}
+
+      {/* Stats footer */}
       <div className="stats">
         <span>Total: {Object.keys(tasks).length} tasks</span>
         {agents.map(agent => (
